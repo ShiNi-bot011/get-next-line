@@ -27,15 +27,20 @@ void	*ft_memcpy(void *dst, const void *src, size_t n)
 
 size_t	ft_strlen(const char *s)
 {
-	size_t	i;
+	if(s) {
+		size_t	i;
 
-	i = 0;
+		i = 0;
 
-	while (s[i] != '\0')
-	{
-		i++;
+		while (s[i] != '\0')
+		{
+			i++;
+		}
+		return (i);
 	}
-	return (i);
+	else {
+		return 0;
+	}
 
 
 }
@@ -102,41 +107,55 @@ char	*ft_substr(char const *s, unsigned int start, size_t len)
 	return (word);
 }
 
-void	clear_stash(char **stash)
-{
-	free(*stash);
-	*stash=NULL;
+void	clear_stash(char **stash,char** buffer)
+{	if(stash &&*stash) {
+		free(*stash);
+		*stash=NULL;
+	}
+	if(buffer &&*buffer) {
+		free(*buffer);
+		*buffer=NULL;
+	}
 
 }
 
-ssize_t	read_fill(int fd, char **stash)
-{
-	char    *buf;
-	ssize_t bytes_read;
-	buf = malloc(sizeof(char) * (BUFFER_SIZE + 1));
-	if (!buf)
-		return (-1);
-	bytes_read = read(fd, buf, BUFFER_SIZE);
-	if(bytes_read <= 0)
+ssize_t	read_fill(int fd,char** buf, char **stash)
+{	ssize_t bytes_read;
+	while(!ft_has_new_line(*stash, '\n'))
 	{
-		free(buf);
-		return bytes_read;
-	}
-	buf[bytes_read] = '\0';
+		bytes_read = read(fd, *buf, BUFFER_SIZE);
+		if(bytes_read <= 0)
+		{
+			return bytes_read;
+		}
+		(*buf)[bytes_read] = '\0';
 
-	ssize_t total_length =ft_strlen(*stash) + bytes_read + 1;
-	char *tmp = malloc(sizeof(char) * (total_length));
-	if (!tmp)
-		return (-1);
-	tmp = ft_strjoin(*stash, buf);
-	if (!tmp) return (-1);
-	free(*stash);
-	*stash = tmp;
+		ssize_t total_length =ft_strlen(*stash) + bytes_read + 1;
+		char *tmp = malloc(sizeof(char) * (total_length));
+		if (!tmp)
+		{
+			clear_stash(stash,buf);
+			return (-1);
+
+		}
+		if(!*stash) {
+			tmp=*buf;
+		}
+		else {
+			tmp = ft_strjoin(*stash, *buf);
+		}
+		if (!tmp) {
+			clear_stash(stash,buf);
+			return (-1);
+		}
+		free(*stash);
+		*stash = tmp;
+	}
 	return bytes_read;
 }
 
 char	*extract_line(const char *stash)
-{/*	ssize_t size;
+{	/*	ssize_t size;
 	if(ft_has_new_line(stash, '\n')==NULL) {
 		size= ft_strlen(stash);
 	}
@@ -152,16 +171,31 @@ char	*extract_line(const char *stash)
 		return NULL;   //why need this
 	}
 	return line; */
-	
-}
+	ssize_t size;
+	if(ft_has_new_line(stash, '\n')==NULL) {
+		size= ft_strlen(stash);
+	}
+	else {
+		size = ft_has_new_line(stash, '\n')-stash +1;
+	}
+	const char* temp=stash;
+	char *line = malloc(sizeof(char) * (size));
+	ssize_t i=0;
+	while (*temp && i<size) {
+		line[i]=*temp;
+		temp++;
+		i++;
+	}
+	return line;
+}// 首先我要改到这个extractline可以一直extract直到完毕或者是遇到newline之前
 
-void	update_stash(char **stash)
+void	update_stash(char **stash,char** buf)
 {	ssize_t size ;
 	if(ft_has_new_line(*stash, '\n')) {
 		size = ft_strlen(*stash)-(ft_has_new_line(*stash, '\n')-*stash);
 	}
 	else {
-		clear_stash(stash);
+		clear_stash(stash,buf);
 		return;
 	}
 	char *tmp = malloc(sizeof(char) * (size));
@@ -171,81 +205,49 @@ void	update_stash(char **stash)
 	free(*stash);
 	*stash= tmp;
 
-}
 
-char*   get_next_line (int fd)
-{
-	static char* stash ;
-	ssize_t bytes_read;
-	stash = malloc(1);
-	if (!stash)
-		return (NULL);
-	stash[0] = '\0';
-	bytes_read=1;
+} //然后我要改update stash, 如果没有newline直接
+//cleanup那个stash如果有的话把stash update成下一个、n
 
-}
 
 char	*get_next_line(int fd)
 {
 	static char* stash ;
-	ssize_t bytes_read;
-	if (!stash &&bytes_read>0) {
-		stash = malloc(1);
-		if (!stash)
-			return (NULL);
-		stash[0] = '\0';
-		bytes_read=1;
-	}
+	char* buffer;
 	char* line;
 	if (fd <0 || BUFFER_SIZE <=0) {
 		return NULL;
 	}
-
-	while(!ft_has_new_line(stash, '\n') &&bytes_read >0) {
-		ssize_t bytes_read=read_fill(fd, &stash);
+	buffer =(char*)malloc(BUFFER_SIZE+1);
+	if (!buffer) {
+		return (NULL);
 	}
-	if(bytes_read<0 || !stash || stash[0]=='\0') {
-		clear_stash( &stash);
+	 read_fill(fd, &buffer,&stash);
+	if(!stash) {
+		clear_stash(&stash,&buffer);
 		return NULL;
 	}
 	line=extract_line(stash);
-	if(!line) {
-		clear_stash(&stash);
-		return NULL;
-	}
-	update_stash( &stash);
+	update_stash( &stash,&buffer);
 	return line;
-
+	//
 }
 
-static void	run_test(const char *label, const char *str)
+
+int	main(void)
 {
 	int		fd[2];
 	char	*line;
 
-	printf("=== %s ===\n", label);
 	if (pipe(fd) < 0)
-		return ;
-	write(fd[1], str, strlen(str));
+		return (1);
+	write(fd[1], "line 1\nline 2\nline 3", 20);
 	close(fd[1]);
 	while ((line = get_next_line(fd[0])) != NULL)
 	{
-		printf("[%s]", line);
+		printf("%s", line);
 		free(line);
 	}
 	close(fd[0]);
-	printf("\n\n");
-}
-
-int	main(void)
-{
-	run_test("Empty", "");
-	run_test("Single \\n", "\n");
-	run_test("Multiple \\n", "\n\n\n");
-	run_test("1 line with \\n", "hello\n");
-	run_test("1 line no \\n", "hello");
-	run_test("Multi-line with \\n", "line 1\nline 2\nline 3\n");
-	run_test("Multi-line no \\n", "line 1\nline 2\nline 3");
-	printf("=== Invalid fd ===\n%p\n", (void *)get_next_line(-1));
 	return (0);
 }

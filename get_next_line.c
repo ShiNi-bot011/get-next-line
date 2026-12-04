@@ -6,7 +6,7 @@
 /*   By: shi-lai <shi-lai@student.42.fr>            +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/04 04:25:43 by marvin            #+#    #+#             */
-/*   Updated: 2026/12/04 15:55:39 by shi-lai          ###   ########.fr       */
+/*   Updated: 2026/12/04 21:47:57 by shi-lai          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -73,22 +73,27 @@ void	update_stash(char **stash, char **buf)
 	int		i;
 
 	if (ft_has_new_line(*stash, '\n'))
-		size = ft_strlen(*stash) - (ft_has_new_line(*stash, '\n') - *stash);
+		size = ft_strlen(ft_has_new_line(*stash, '\n') + 1);
 	else
 	{
 		clear_stash(stash, buf);
 		return ;
 	}
-	tmp = malloc(sizeof(char) * (size));
+	tmp = malloc(sizeof(char) * (size + 1));
+	if (!tmp)
+	{
+		clear_stash(stash, buf);
+		return ;
+	}
 	line = ft_has_new_line(*stash, '\n');
 	line++;
 	i = 0;
-	while (line[i] != '\0')
+	while (i < size)
 	{
 		tmp[i] = line[i];
 		i++;
 	}
-	line[size] = '\0';
+	tmp[i] = '\0';
 	free(*stash);
 	*stash = tmp;
 }
@@ -104,20 +109,19 @@ char	*get_next_line(int fd)
 	buffer = (char *)malloc(BUFFER_SIZE + 1);
 	if (!buffer)
 		return (NULL);
-	read_fill(fd, &buffer, &stash);
+	if (read_fill(fd, &buffer, &stash) < 0)
+	{
+		return (NULL);
+	}
 	if (!stash || !stash[0])
 	{
-		clear_stash(&stash, &buffer);
 		return (NULL);
 	}
 	line = extract_line(stash);
 	update_stash(&stash, &buffer);
+	clear_stash(&stash, &buffer);
 	if (!line)
-	{
-		clear_stash(&stash, &buffer);
 		return (NULL);
-	}
 	else
-		clear_stash(NULL, &buffer);
-	return (line);
+		return (line);
 }
